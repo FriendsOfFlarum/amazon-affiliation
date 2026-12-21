@@ -93,6 +93,6 @@
             "FoF\\AmazonAffiliation\\Tests\\": "tests/"
         }
     },
-    "minimum-stability": "beta",
+    "minimum-stability": "dev",
     "prefer-stable": true
 }
