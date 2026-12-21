@@ -144,6 +144,8 @@ class AmazonProductCardTest extends TestCase
         };
 
         $container = new \Illuminate\Container\Container();
+        // Core's conditions take the container itself, as Flarum's application binds it.
+        $container->instance(\Illuminate\Contracts\Container\Container::class, $container);
         $container->instance(\Flarum\Settings\SettingsRepositoryInterface::class, $settings);
 
         $extender->extend($container);
