@@ -198,6 +198,29 @@ class AlterAmazonLinksTest extends TestCase
         $this->assertStringContainsString('tag=abcdef', $html);
     }
 
+    #[Test]
+    public function new_post_with_an_out_of_range_port_still_renders()
+    {
+        $this->setting('fof-amazon-affiliation.affiliate-tag.com', 'abcdef');
+
+        // The parser accepts any digits as a port; Diactoros does not.
+        $html = $this->postReplyAndGetContentHtml('See http://example.com:99999/x and https://www.amazon.com/s?k=uno now.');
+
+        $this->assertStringContainsString('href="http://example.com:99999/x"', $html);
+        $this->assertStringContainsString('href="https://www.amazon.com/s?k=uno&amp;tag=abcdef"', $html);
+    }
+
+    #[Test]
+    public function protocol_relative_amazon_link_is_tagged()
+    {
+        $this->setting('fof-amazon-affiliation.affiliate-tag.com', 'abcdef');
+
+        $html = $this->app()->getContainer()->make('flarum.formatter')
+            ->render('<r><p><URL url="//www.amazon.com/s?k=uno">amazon</URL></p></r>');
+
+        $this->assertStringContainsString('href="https://www.amazon.com/s?k=uno&amp;tag=abcdef"', $html);
+    }
+
     /**
      * POST a reply to discussion 1 and return its rendered `contentHtml`.
      */
