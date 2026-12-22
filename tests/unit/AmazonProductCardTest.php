@@ -162,10 +162,6 @@ class AmazonProductCardTest extends TestCase
         ];
     }
 
-    /**
-     * Render a stored AMAZON tag through the compiled card template, so the
-     * href logic (host, tag, redirect parameter, separators) is exercised.
-     */
     #[DataProvider('cardHrefs')]
     public function test_card_href(string $tld, string $host, string $param, string $associateTag, string $disableRedirect, string $expectedQuery)
     {
@@ -175,10 +171,9 @@ class AmazonProductCardTest extends TestCase
 
         AmazonProductCard::register($configurator);
 
-        // Flarum renders with the PHP engine (the default XSLT engine rejects the
-        // comments in the card template).
+        // As Flarum compiles it: the PHP engine, on templates normalised by finalize().
         $configurator->rendering->engine = 'PHP';
-        $renderer = $configurator->rendering->getRenderer();
+        $renderer = $configurator->finalize()['renderer'];
         $html = $renderer->render('<r><AMAZON id="B00004TZY8" tld="'.$tld.'">https://www.amazon.'.$host.'/dp/B00004TZY8</AMAZON></r>');
 
         $this->assertStringContainsString('href="https://www.amazon.'.$host.'/dp/B00004TZY8'.$expectedQuery.'"', $html);

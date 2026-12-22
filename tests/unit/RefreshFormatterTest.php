@@ -14,7 +14,7 @@ namespace FoF\AmazonAffiliation\Tests\unit;
 use Flarum\Formatter\Formatter;
 use Flarum\Frontend\AssetManager;
 use Flarum\Settings\Event\Reset;
-use Flarum\Settings\Event\Saving;
+use Flarum\Settings\Event\Saved;
 use Flarum\Testing\unit\TestCase;
 use Flarum\User\User;
 use FoF\AmazonAffiliation\Listener\RefreshFormatter;
@@ -26,51 +26,46 @@ class RefreshFormatterTest extends TestCase
      * @param string[] $keys
      */
     #[DataProvider('settingKeys')]
-    public function test_saving_flushes_the_formatter_for_formatter_settings(array $keys, bool $flushes, bool $marksDirty)
+    public function test_saving_refreshes_the_formatter_and_the_js(array $keys, bool $refreshes)
     {
-        $formatter = $this->createMock(Formatter::class);
-        $formatter->expects($flushes ? $this->once() : $this->never())->method('flush');
-
-        // Saving relies on core's resetJsCacheFor() for the JS, so the listener
-        // itself never marks the assets dirty.
-        $assets = $this->createMock(AssetManager::class);
-        $assets->expects($this->never())->method('markDirty');
-
-        $settings = array_fill_keys($keys, '1');
-
-        (new RefreshFormatter($formatter, $assets))->whenSaving(new Saving($settings));
+        $this->listener($refreshes)->whenSaved(new Saved(array_fill_keys($keys, '1')));
     }
 
     /**
      * @param string[] $keys
      */
     #[DataProvider('settingKeys')]
-    public function test_reset_flushes_the_formatter_and_rebuilds_the_js(array $keys, bool $flushes, bool $marksDirty)
+    public function test_reset_refreshes_the_formatter_and_the_js(array $keys, bool $refreshes)
+    {
+        $this->listener($refreshes)->whenReset(new Reset(new User(), 'fof-amazon-affiliation', $keys));
+    }
+
+    private function listener(bool $refreshes): RefreshFormatter
     {
         $formatter = $this->createMock(Formatter::class);
-        $formatter->expects($flushes ? $this->once() : $this->never())->method('flush');
+        $formatter->expects($refreshes ? $this->once() : $this->never())->method('flush');
 
         $assets = $this->createMock(AssetManager::class);
-        $assets->expects($marksDirty ? $this->once() : $this->never())->method('markDirty');
+        $assets->expects($refreshes ? $this->once() : $this->never())->method('markDirty');
 
-        (new RefreshFormatter($formatter, $assets))->whenReset(new Reset(new User(), 'fof-amazon-affiliation', $keys));
+        return new RefreshFormatter($formatter, $assets);
     }
 
     public static function settingKeys(): array
     {
         return [
-            'disable-locale-redirect' => [['fof-amazon-affiliation.disable-locale-redirect'], true, true],
-            'rich-card'               => [['fof-amazon-affiliation.rich-card'], true, true],
-            'affiliate tag'           => [['fof-amazon-affiliation.affiliate-tag.de'], true, false],
+            'disable-locale-redirect' => [['fof-amazon-affiliation.disable-locale-redirect'], true],
+            'rich-card'               => [['fof-amazon-affiliation.rich-card'], true],
+            'affiliate tag'           => [['fof-amazon-affiliation.affiliate-tag.de'], true],
             'whole extension reset'   => [[
                 'fof-amazon-affiliation.keep-existing-tag',
                 'fof-amazon-affiliation.remove-tag-if-unhandled',
                 'fof-amazon-affiliation.disable-locale-redirect',
                 'fof-amazon-affiliation.rich-card',
                 'fof-amazon-affiliation.affiliate-tag.com',
-            ], true, true],
-            'link-only setting'       => [['fof-amazon-affiliation.keep-existing-tag'], false, false],
-            'unrelated setting'       => [['forum_title'], false, false],
+            ], true],
+            'link-only setting'       => [['fof-amazon-affiliation.keep-existing-tag'], false],
+            'unrelated setting'       => [['forum_title'], false],
         ];
     }
 }

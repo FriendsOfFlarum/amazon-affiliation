@@ -13,7 +13,7 @@ namespace FoF\AmazonAffiliation;
 
 use Flarum\Extend;
 use Flarum\Settings\Event\Reset as SettingsReset;
-use Flarum\Settings\Event\Saving as SettingsSaving;
+use Flarum\Settings\Event\Saved as SettingsSaved;
 use Flarum\Settings\SettingsRepositoryInterface;
 use s9e\TextFormatter\Configurator;
 
@@ -30,12 +30,7 @@ return [
         ->default('fof-amazon-affiliation.keep-existing-tag', false)
         ->default('fof-amazon-affiliation.remove-tag-if-unhandled', false)
         ->default('fof-amazon-affiliation.disable-locale-redirect', false)
-        ->default('fof-amazon-affiliation.rich-card', true)
-        // Both change the formatter JS compiled into the forum bundle (the
-        // composer preview), so saving them must rebuild it. Resets are handled
-        // in Listener\RefreshFormatter.
-        ->resetJsCacheFor('fof-amazon-affiliation.rich-card')
-        ->resetJsCacheFor('fof-amazon-affiliation.disable-locale-redirect'),
+        ->default('fof-amazon-affiliation.rich-card', true),
 
     (new Extend\Formatter())
         ->render(Formatter\AlterAmazonLinks::class),
@@ -44,7 +39,7 @@ return [
         ->register(Providers\LinkManipulatorProvider::class),
 
     (new Extend\Event())
-        ->listen(SettingsSaving::class, [Listener\RefreshFormatter::class, 'whenSaving'])
+        ->listen(SettingsSaved::class, [Listener\RefreshFormatter::class, 'whenSaved'])
         ->listen(SettingsReset::class, [Listener\RefreshFormatter::class, 'whenReset']),
 
     // The rich product card is opt-out via the `rich-card` setting. When it is
