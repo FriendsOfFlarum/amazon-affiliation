@@ -143,6 +143,27 @@ class AlterAmazonLinksTest extends TestCase
         $this->assertStringNotContainsString('tag=abcdef', $html);
     }
 
+    #[Test]
+    public function disable_locale_redirect_parameter_is_added_when_setting_enabled()
+    {
+        $this->setting('fof-amazon-affiliation.affiliate-tag.com', 'abcdef');
+        $this->setting('fof-amazon-affiliation.disable-locale-redirect', true);
+
+        $html = $this->postReplyAndGetContentHtml('See https://www.amazon.com/s?k=uno now.');
+
+        $this->assertStringContainsString('href="https://www.amazon.com/s?k=uno&amp;tag=abcdef&amp;creatorsDisableRedirect=true"', $html);
+    }
+
+    #[Test]
+    public function disable_locale_redirect_parameter_is_absent_by_default()
+    {
+        $this->setting('fof-amazon-affiliation.affiliate-tag.com', 'abcdef');
+
+        $html = $this->postReplyAndGetContentHtml('See https://www.amazon.com/s?k=uno now.');
+
+        $this->assertStringNotContainsString('creatorsDisableRedirect', $html);
+    }
+
     /**
      * POST a reply to discussion 1 and return its rendered `contentHtml`.
      */

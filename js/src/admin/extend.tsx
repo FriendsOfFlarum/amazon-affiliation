@@ -40,6 +40,15 @@ export default [
       }),
       90
     )
+    .setting(
+      () => ({
+        setting: 'fof-amazon-affiliation.disable-locale-redirect',
+        type: 'boolean',
+        label: app.translator.trans(translationPrefix + 'field.disable-locale-redirect'),
+        help: app.translator.trans(translationPrefix + 'field.disable-locale-redirect-help'),
+      }),
+      85
+    )
 
     // Tags section heading.
     .customSetting(

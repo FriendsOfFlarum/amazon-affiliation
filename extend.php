@@ -28,6 +28,7 @@ return [
     (new Extend\Settings())
         ->default('fof-amazon-affiliation.keep-existing-tag', false)
         ->default('fof-amazon-affiliation.remove-tag-if-unhandled', false)
+        ->default('fof-amazon-affiliation.disable-locale-redirect', false)
         ->default('fof-amazon-affiliation.rich-card', true),
 
     (new Extend\Formatter())
@@ -39,11 +40,13 @@ return [
     (new Extend\Event())
         ->listen(SettingsSaving::class, function (SettingsSaving $event) {
             foreach ($event->settings as $key => $setting) {
-                // The affiliate tags feed the formatter's rendering parameters,
-                // and `rich-card` controls whether the card site is registered at
-                // all — both change the compiled formatter, so flush its cache.
+                // The affiliate tags and `disable-locale-redirect` feed the
+                // formatter's rendering parameters, and `rich-card` controls
+                // whether the card site is registered at all — all of them change
+                // the compiled formatter, so flush its cache.
                 if (strpos($key, 'fof-amazon-affiliation.affiliate-tag.') === 0
-                    || $key === 'fof-amazon-affiliation.rich-card') {
+                    || $key === 'fof-amazon-affiliation.rich-card'
+                    || $key === 'fof-amazon-affiliation.disable-locale-redirect') {
                     resolve('flarum.formatter')->flush();
 
                     return;
@@ -95,6 +98,9 @@ return [
                     $params['AMAZON_ASSOCIATE_TAG_BR'] = $settings->get($prefix.'com.br', '');
                     $params['AMAZON_ASSOCIATE_TAG_MX'] = $settings->get($prefix.'com.mx', '');
                     $params['AMAZON_ASSOCIATE_TAG_AU'] = $settings->get($prefix.'com.au', '');
+                    // Non-empty when the card link should carry
+                    // `creatorsDisableRedirect=true` (see AmazonProductCard).
+                    $params['AMAZON_DISABLE_REDIRECT'] = $settings->get('fof-amazon-affiliation.disable-locale-redirect') ? '1' : '';
                 }),
         ]),
 ];

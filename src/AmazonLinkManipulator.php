@@ -26,6 +26,14 @@ class AmazonLinkManipulator
     public $removeTagIfUnhandled = false;
 
     /**
+     * Append `creatorsDisableRedirect=true`, which stops Amazon from redirecting
+     * visitors to their local marketplace (e.g. amazon.com → amazon.de).
+     *
+     * @var bool
+     */
+    public $disableLocaleRedirect = false;
+
+    /**
      * @param UriInterface $uri
      *
      * @return UriInterface|null
@@ -53,6 +61,10 @@ class AmazonLinkManipulator
             if ($this->removeTagIfUnhandled && Arr::has($query, 'tag')) {
                 Arr::forget($query, 'tag');
             }
+        }
+
+        if ($this->disableLocaleRedirect) {
+            Arr::set($query, 'creatorsDisableRedirect', 'true');
         }
 
         return $uri

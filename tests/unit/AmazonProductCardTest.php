@@ -34,6 +34,7 @@ class AmazonProductCardTest extends TestCase
         foreach (['', '_UK', '_DE', '_FR', '_JP', '_CA', '_IT', '_ES', '_IN', '_CN', '_BR', '_MX', '_AU'] as $suffix) {
             $configurator->rendering->parameters['AMAZON_ASSOCIATE_TAG'.$suffix] = '';
         }
+        $configurator->rendering->parameters['AMAZON_DISABLE_REDIRECT'] = '';
 
         return $configurator;
     }
@@ -158,6 +159,41 @@ class AmazonProductCardTest extends TestCase
         return [
             'enabled'  => [true, true],
             'disabled' => [false, false],
+        ];
+    }
+
+    /**
+     * Render a stored AMAZON tag through the compiled card template, so the
+     * href logic (host, tag, redirect parameter, separators) is exercised.
+     */
+    #[DataProvider('cardHrefs')]
+    public function test_card_href(string $tld, string $associateTag, string $disableRedirect, string $expectedHref)
+    {
+        $configurator = $this->configurator();
+        $suffix = ['com' => '', 'de' => '_DE', 'co.uk' => '_UK'][$tld];
+        $configurator->rendering->parameters['AMAZON_ASSOCIATE_TAG'.$suffix] = $associateTag;
+        $configurator->rendering->parameters['AMAZON_DISABLE_REDIRECT'] = $disableRedirect;
+
+        AmazonProductCard::register($configurator);
+
+        // Flarum renders with the PHP engine (the default XSLT engine rejects the
+        // comments in the card template).
+        $configurator->rendering->engine = 'PHP';
+        $renderer = $configurator->rendering->getRenderer();
+        $html = $renderer->render('<r><AMAZON id="B00004TZY8" tld="'.$tld.'" url="https://www.amazon.'.$tld.'/dp/B00004TZY8">https://www.amazon.'.$tld.'/dp/B00004TZY8</AMAZON></r>');
+
+        $this->assertStringContainsString('href="'.$expectedHref.'"', $html);
+    }
+
+    public static function cardHrefs(): array
+    {
+        return [
+            'no tag, redirect allowed'    => ['com', '', '', 'https://www.amazon.com/dp/B00004TZY8'],
+            'tag, redirect allowed'       => ['com', 'abcdef', '', 'https://www.amazon.com/dp/B00004TZY8?tag=abcdef'],
+            'no tag, redirect disabled'   => ['com', '', '1', 'https://www.amazon.com/dp/B00004TZY8?creatorsDisableRedirect=true'],
+            'tag, redirect disabled'      => ['com', 'abcdef', '1', 'https://www.amazon.com/dp/B00004TZY8?creatorsDisableRedirect=true&amp;tag=abcdef'],
+            'de tag, redirect disabled'   => ['de', 'detag', '1', 'https://www.amazon.de/dp/B00004TZY8?creatorsDisableRedirect=true&amp;tag=detag'],
+            'uk tag, redirect disabled'   => ['co.uk', 'uktag', '1', 'https://www.amazon.co.uk/dp/B00004TZY8?creatorsDisableRedirect=true&amp;tag=uktag'],
         ];
     }
 }
