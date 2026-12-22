@@ -12,6 +12,7 @@
 namespace FoF\AmazonAffiliation;
 
 use Flarum\Extend;
+use Flarum\Settings\Event\Reset as SettingsReset;
 use Flarum\Settings\Event\Saving as SettingsSaving;
 use Flarum\Settings\SettingsRepositoryInterface;
 use s9e\TextFormatter\Configurator;
@@ -28,7 +29,13 @@ return [
     (new Extend\Settings())
         ->default('fof-amazon-affiliation.keep-existing-tag', false)
         ->default('fof-amazon-affiliation.remove-tag-if-unhandled', false)
-        ->default('fof-amazon-affiliation.rich-card', true),
+        ->default('fof-amazon-affiliation.disable-locale-redirect', false)
+        ->default('fof-amazon-affiliation.rich-card', true)
+        // Both change the formatter JS compiled into the forum bundle (the
+        // composer preview), so saving them must rebuild it. Resets are handled
+        // in Listener\RefreshFormatter.
+        ->resetJsCacheFor('fof-amazon-affiliation.rich-card')
+        ->resetJsCacheFor('fof-amazon-affiliation.disable-locale-redirect'),
 
     (new Extend\Formatter())
         ->render(Formatter\AlterAmazonLinks::class),
@@ -37,19 +44,8 @@ return [
         ->register(Providers\LinkManipulatorProvider::class),
 
     (new Extend\Event())
-        ->listen(SettingsSaving::class, function (SettingsSaving $event) {
-            foreach ($event->settings as $key => $setting) {
-                // The affiliate tags feed the formatter's rendering parameters,
-                // and `rich-card` controls whether the card site is registered at
-                // all — both change the compiled formatter, so flush its cache.
-                if (strpos($key, 'fof-amazon-affiliation.affiliate-tag.') === 0
-                    || $key === 'fof-amazon-affiliation.rich-card') {
-                    resolve('flarum.formatter')->flush();
-
-                    return;
-                }
-            }
-        }),
+        ->listen(SettingsSaving::class, [Listener\RefreshFormatter::class, 'whenSaving'])
+        ->listen(SettingsReset::class, [Listener\RefreshFormatter::class, 'whenReset']),
 
     // The rich product card is opt-out via the `rich-card` setting. When it is
     // disabled, the card site is never registered, so Amazon product URLs stay
@@ -95,6 +91,9 @@ return [
                     $params['AMAZON_ASSOCIATE_TAG_BR'] = $settings->get($prefix.'com.br', '');
                     $params['AMAZON_ASSOCIATE_TAG_MX'] = $settings->get($prefix.'com.mx', '');
                     $params['AMAZON_ASSOCIATE_TAG_AU'] = $settings->get($prefix.'com.au', '');
+                    // Non-empty when the card link should carry
+                    // `creatorsDisableRedirect=true` (see AmazonProductCard).
+                    $params['AMAZON_DISABLE_REDIRECT'] = $settings->get('fof-amazon-affiliation.disable-locale-redirect') ? '1' : '';
                 }),
         ]),
 ];

@@ -123,15 +123,19 @@ class AmazonProductCard
     /**
      * The card template: a styled anchor to the tagged product URL.
      *
-     * Builds `https://www.amazon.<host>/dp/<ASIN>?tag=<associate>`. A single
-     * <xsl:choose> maps `@tld` to both the host suffix and the region's associate
-     * tag. It accepts both the full suffixes captured by the current extract
-     * regex (`com`, `co.uk`, `com.au`, …) AND the short values stored by 1.x
-     * (`uk`, `jp`, and empty for .com), so previously stored AMAZON tags still
-     * render correctly. The associate tags come from the $AMAZON_ASSOCIATE_TAG*
-     * rendering parameters populated in extend.php; we only append `?tag=` when a
-     * tag is configured (s9e's parser has no <xsl:variable>, so the host choice,
-     * tag choice and emptiness guard are folded into the one choose).
+     * Builds `https://www.amazon.<host>/dp/<ASIN>`, then
+     * `?creatorsDisableRedirect=true` when $AMAZON_DISABLE_REDIRECT is non-empty,
+     * then `tag=<associate>` joined with `?` or `&`. A single <xsl:choose> maps
+     * `@tld` to both the host suffix and the region's associate tag. It accepts
+     * both the full suffixes captured by the current extract regex (`com`,
+     * `co.uk`, `com.au`, …) AND the short values stored by 1.x (`uk`, `jp`, and
+     * empty for .com), so previously stored AMAZON tags still render correctly.
+     * The associate tags come from the $AMAZON_ASSOCIATE_TAG* rendering
+     * parameters populated in extend.php; the tag is only appended when one is
+     * configured (s9e's parser has no <xsl:variable>, so the host choice, tag
+     * choice and emptiness guard are folded into the one choose).
+     *
+     * The separator is `substring('?&amp;', 1 + <boolean>, 1)`: true counts as 1.
      */
     protected static function template(): string
     {
@@ -158,22 +162,25 @@ class AmazonProductCard
 			<xsl:otherwise>com</xsl:otherwise>
 		</xsl:choose>
 		<xsl:value-of select="concat('/dp/', @id)"/>
-		<!-- Append ?tag=<associate> for the region, only when one is configured. -->
+		<!-- Keep Amazon from redirecting to the visitor's local marketplace. -->
+		<xsl:if test="$AMAZON_DISABLE_REDIRECT != ''">?creatorsDisableRedirect=true</xsl:if>
+		<!-- Append ?tag=<associate> (&tag= after the redirect parameter) for the -->
+		<!-- region, only when one is configured.                                 -->
 		<!-- Branches accept both 1.x short values and current full suffixes.     -->
 		<xsl:choose>
-			<xsl:when test="@tld='ca'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_CA != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG_CA)"/></xsl:if></xsl:when>
-			<xsl:when test="@tld='cn'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_CN != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG_CN)"/></xsl:if></xsl:when>
-			<xsl:when test="@tld='com.au'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_AU != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG_AU)"/></xsl:if></xsl:when>
-			<xsl:when test="@tld='com.br'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_BR != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG_BR)"/></xsl:if></xsl:when>
-			<xsl:when test="@tld='com.mx'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_MX != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG_MX)"/></xsl:if></xsl:when>
-			<xsl:when test="@tld='de'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_DE != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG_DE)"/></xsl:if></xsl:when>
-			<xsl:when test="@tld='es'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_ES != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG_ES)"/></xsl:if></xsl:when>
-			<xsl:when test="@tld='fr'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_FR != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG_FR)"/></xsl:if></xsl:when>
-			<xsl:when test="@tld='in'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_IN != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG_IN)"/></xsl:if></xsl:when>
-			<xsl:when test="@tld='it'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_IT != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG_IT)"/></xsl:if></xsl:when>
-			<xsl:when test="@tld='jp' or @tld='co.jp'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_JP != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG_JP)"/></xsl:if></xsl:when>
-			<xsl:when test="@tld='uk' or @tld='co.uk'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_UK != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG_UK)"/></xsl:if></xsl:when>
-			<xsl:otherwise><xsl:if test="$AMAZON_ASSOCIATE_TAG != ''"><xsl:value-of select="concat('?tag=', $AMAZON_ASSOCIATE_TAG)"/></xsl:if></xsl:otherwise>
+			<xsl:when test="@tld='ca'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_CA != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG_CA)"/></xsl:if></xsl:when>
+			<xsl:when test="@tld='cn'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_CN != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG_CN)"/></xsl:if></xsl:when>
+			<xsl:when test="@tld='com.au'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_AU != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG_AU)"/></xsl:if></xsl:when>
+			<xsl:when test="@tld='com.br'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_BR != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG_BR)"/></xsl:if></xsl:when>
+			<xsl:when test="@tld='com.mx'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_MX != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG_MX)"/></xsl:if></xsl:when>
+			<xsl:when test="@tld='de'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_DE != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG_DE)"/></xsl:if></xsl:when>
+			<xsl:when test="@tld='es'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_ES != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG_ES)"/></xsl:if></xsl:when>
+			<xsl:when test="@tld='fr'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_FR != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG_FR)"/></xsl:if></xsl:when>
+			<xsl:when test="@tld='in'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_IN != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG_IN)"/></xsl:if></xsl:when>
+			<xsl:when test="@tld='it'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_IT != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG_IT)"/></xsl:if></xsl:when>
+			<xsl:when test="@tld='jp' or @tld='co.jp'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_JP != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG_JP)"/></xsl:if></xsl:when>
+			<xsl:when test="@tld='uk' or @tld='co.uk'"><xsl:if test="$AMAZON_ASSOCIATE_TAG_UK != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG_UK)"/></xsl:if></xsl:when>
+			<xsl:otherwise><xsl:if test="$AMAZON_ASSOCIATE_TAG != ''"><xsl:value-of select="concat(substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1), 'tag=', $AMAZON_ASSOCIATE_TAG)"/></xsl:if></xsl:otherwise>
 		</xsl:choose>
 	</xsl:attribute>
 	<span class="AmazonProductCard-icon" aria-hidden="true"/>

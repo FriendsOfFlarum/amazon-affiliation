@@ -44,6 +44,7 @@ class LinkManipulatorProvider extends AbstractServiceProvider
             $manipulator->affiliateTags = $tags;
             $manipulator->keepExistingTag = (bool) $settings->get('fof-amazon-affiliation.keep-existing-tag', false);
             $manipulator->removeTagIfUnhandled = (bool) $settings->get('fof-amazon-affiliation.remove-tag-if-unhandled', false);
+            $manipulator->disableLocaleRedirect = (bool) $settings->get('fof-amazon-affiliation.disable-locale-redirect', false);
 
             return $manipulator;
         });

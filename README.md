@@ -23,6 +23,7 @@ A separate tag is configured per marketplace (`.com`, `.co.uk`, `.de`, `.fr`, �
 - **Per-marketplace tags** — configure a distinct affiliate tag for each Amazon region.
 - **Keep or replace existing tags** — by default an existing `tag` in a link is replaced with yours; optionally keep the original instead.
 - **Strip tags on uncovered marketplaces** — optionally remove affiliate tags from links to marketplaces you haven't configured, so no one else's tag survives.
+- **Disable the local-marketplace redirect** — optionally stop Amazon from redirecting visitors to their own regional store, so a link to `amazon.com` really opens `amazon.com`.
 - **URL normalisation** — `http` → `https` and bare hosts gain the `www.` subdomain.
 - **Product cards** — Amazon product URLs become a compact card linking to the tagged product page (see below).
 
@@ -50,6 +51,9 @@ All settings live on the extension's page in the admin panel.
 | **Affiliate Tags** | One field per Amazon marketplace (`amazon.com`, `amazon.co.uk`, …). Enter the affiliate tag for each region you want covered. Leave blank to ignore that marketplace. |
 | **Keep existing tags** | When enabled, a link that already carries a `tag` keeps it; otherwise your configured tag replaces it. |
 | **Remove tags on uncovered links** | When enabled, links to marketplaces you haven't configured have any existing `tag` stripped. By default such links are left untouched. |
+| **Disable local-marketplace redirect** | When enabled, `creatorsDisableRedirect=true` is appended to links and product cards for the supported marketplaces (the ones listed under Affiliate Tags). This stops Amazon from redirecting visitors to their local marketplace (e.g. from `amazon.com` to `amazon.de` for visitors in Germany). It applies whether or not a tag is configured for the marketplace. |
+
+> **Note:** `creatorsDisableRedirect` is not documented by Amazon; it is only known from third-party sources. It works at the time of writing, but Amazon could stop honouring it at any time. Links still work if it does — visitors are simply redirected again.
 
 ## Product cards
 

@@ -306,4 +306,83 @@ class AmazonLinkManipulatorTest extends TestCase
         $this->assertNotNull($uri);
         $this->assertEquals('https://www.amazon.com/dp/B00004TZY8?tag=abcdef', (string) $uri);
     }
+
+    public function test_disable_locale_redirect_is_not_added_by_default()
+    {
+        $manipulator = $this->createManipulator();
+
+        $uri = $manipulator->process(new Uri('https://www.amazon.com/dp/B00004TZY8'));
+
+        $this->assertNotNull($uri);
+        $this->assertStringNotContainsString('creatorsDisableRedirect', (string) $uri);
+    }
+
+    public function test_disable_locale_redirect_is_added_alongside_the_tag()
+    {
+        $manipulator = $this->createManipulator();
+        $manipulator->disableLocaleRedirect = true;
+
+        $uri = $manipulator->process(new Uri('https://www.amazon.com/dp/B00004TZY8'));
+
+        $this->assertNotNull($uri);
+        $this->assertEquals('https://www.amazon.com/dp/B00004TZY8?tag=abcdef&creatorsDisableRedirect=true', (string) $uri);
+    }
+
+    public function test_disable_locale_redirect_is_added_to_unhandled_marketplaces()
+    {
+        // No tag configured for .de: the link is otherwise left alone, but the
+        // redirect parameter applies to every Amazon link.
+        $manipulator = $this->createManipulator();
+        $manipulator->disableLocaleRedirect = true;
+
+        $uri = $manipulator->process(new Uri('https://www.amazon.de/s?k=uno'));
+
+        $this->assertNotNull($uri);
+        $this->assertEquals('https://www.amazon.de/s?k=uno&creatorsDisableRedirect=true', (string) $uri);
+    }
+
+    public function test_disable_locale_redirect_overrides_an_existing_value()
+    {
+        $manipulator = $this->createManipulator();
+        $manipulator->disableLocaleRedirect = true;
+
+        $uri = $manipulator->process(new Uri('https://www.amazon.com/dp/B00004TZY8?creatorsDisableRedirect=false'));
+
+        $this->assertNotNull($uri);
+        $this->assertEquals('https://www.amazon.com/dp/B00004TZY8?creatorsDisableRedirect=true&tag=abcdef', (string) $uri);
+    }
+
+    public function test_disable_locale_redirect_ignores_non_amazon_links()
+    {
+        $manipulator = $this->createManipulator();
+        $manipulator->disableLocaleRedirect = true;
+
+        $this->assertNull($manipulator->process(new Uri('https://example.com/dp/B00004TZY8')));
+    }
+
+    public function test_disable_locale_redirect_skips_lookalike_hosts()
+    {
+        // The host regex also matches non-Amazon domains like amazon.abc.org;
+        // the parameter is only meant for real marketplaces.
+        $manipulator = $this->createManipulator();
+        $manipulator->disableLocaleRedirect = true;
+
+        $uri = $manipulator->process(new Uri('https://www.amazon.abc.org/dp/B00004TZY8'));
+
+        $this->assertNotNull($uri);
+        $this->assertStringNotContainsString('creatorsDisableRedirect', (string) $uri);
+    }
+
+    public function test_disable_locale_redirect_is_added_on_every_supported_marketplace()
+    {
+        $manipulator = new AmazonLinkManipulator();
+        $manipulator->disableLocaleRedirect = true;
+
+        foreach (AmazonLinkManipulator::MARKETPLACES as $tld) {
+            $uri = $manipulator->process(new Uri('https://www.amazon.'.$tld.'/s?k=uno'));
+
+            $this->assertNotNull($uri);
+            $this->assertEquals('https://www.amazon.'.$tld.'/s?k=uno&creatorsDisableRedirect=true', (string) $uri, "Missing on amazon.$tld");
+        }
+    }
 }

@@ -123,6 +123,18 @@ class MediaEmbedTagTest extends TestCase
     }
 
     #[Test]
+    public function card_carries_the_disable_redirect_parameter_when_setting_enabled()
+    {
+        $this->setting('fof-amazon-affiliation.affiliate-tag.com', 'abcdef');
+        $this->setting('fof-amazon-affiliation.disable-locale-redirect', true);
+
+        $html = $this->postReplyAndGetContentHtml('https://www.amazon.com/dp/B00004TZY8');
+
+        $this->assertStringContainsString('class="AmazonProductCard"', $html, "Amazon URL was not turned into a card:\n".$html);
+        $this->assertStringContainsString('href="https://www.amazon.com/dp/B00004TZY8?creatorsDisableRedirect=true&amp;tag=abcdef"', $html);
+    }
+
+    #[Test]
     public function legacy_stored_amazon_tag_renders_as_a_card()
     {
         $this->setting('fof-amazon-affiliation.affiliate-tag.com', 'abcdef');

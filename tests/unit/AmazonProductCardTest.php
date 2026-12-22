@@ -34,6 +34,7 @@ class AmazonProductCardTest extends TestCase
         foreach (['', '_UK', '_DE', '_FR', '_JP', '_CA', '_IT', '_ES', '_IN', '_CN', '_BR', '_MX', '_AU'] as $suffix) {
             $configurator->rendering->parameters['AMAZON_ASSOCIATE_TAG'.$suffix] = '';
         }
+        $configurator->rendering->parameters['AMAZON_DISABLE_REDIRECT'] = '';
 
         return $configurator;
     }
@@ -159,5 +160,68 @@ class AmazonProductCardTest extends TestCase
             'enabled'  => [true, true],
             'disabled' => [false, false],
         ];
+    }
+
+    /**
+     * Render a stored AMAZON tag through the compiled card template, so the
+     * href logic (host, tag, redirect parameter, separators) is exercised.
+     */
+    #[DataProvider('cardHrefs')]
+    public function test_card_href(string $tld, string $host, string $param, string $associateTag, string $disableRedirect, string $expectedQuery)
+    {
+        $configurator = $this->configurator();
+        $configurator->rendering->parameters[$param] = $associateTag;
+        $configurator->rendering->parameters['AMAZON_DISABLE_REDIRECT'] = $disableRedirect;
+
+        AmazonProductCard::register($configurator);
+
+        // Flarum renders with the PHP engine (the default XSLT engine rejects the
+        // comments in the card template).
+        $configurator->rendering->engine = 'PHP';
+        $renderer = $configurator->rendering->getRenderer();
+        $html = $renderer->render('<r><AMAZON id="B00004TZY8" tld="'.$tld.'">https://www.amazon.'.$host.'/dp/B00004TZY8</AMAZON></r>');
+
+        $this->assertStringContainsString('href="https://www.amazon.'.$host.'/dp/B00004TZY8'.$expectedQuery.'"', $html);
+    }
+
+    /**
+     * Every branch of the template's tag <xsl:choose> — the current full
+     * suffixes plus the short values stored by 1.x — in all four combinations
+     * of tag and redirect setting, as each branch repeats the separator logic.
+     */
+    public static function cardHrefs(): array
+    {
+        // tld attribute => [host suffix, rendering parameter]
+        $branches = [
+            'ca'     => ['ca', 'AMAZON_ASSOCIATE_TAG_CA'],
+            'cn'     => ['cn', 'AMAZON_ASSOCIATE_TAG_CN'],
+            'com.au' => ['com.au', 'AMAZON_ASSOCIATE_TAG_AU'],
+            'com.br' => ['com.br', 'AMAZON_ASSOCIATE_TAG_BR'],
+            'com.mx' => ['com.mx', 'AMAZON_ASSOCIATE_TAG_MX'],
+            'de'     => ['de', 'AMAZON_ASSOCIATE_TAG_DE'],
+            'es'     => ['es', 'AMAZON_ASSOCIATE_TAG_ES'],
+            'fr'     => ['fr', 'AMAZON_ASSOCIATE_TAG_FR'],
+            'in'     => ['in', 'AMAZON_ASSOCIATE_TAG_IN'],
+            'it'     => ['it', 'AMAZON_ASSOCIATE_TAG_IT'],
+            'co.jp'  => ['co.jp', 'AMAZON_ASSOCIATE_TAG_JP'],
+            'jp'     => ['co.jp', 'AMAZON_ASSOCIATE_TAG_JP'],
+            'co.uk'  => ['co.uk', 'AMAZON_ASSOCIATE_TAG_UK'],
+            'uk'     => ['co.uk', 'AMAZON_ASSOCIATE_TAG_UK'],
+            'com'    => ['com', 'AMAZON_ASSOCIATE_TAG'],
+            ''       => ['com', 'AMAZON_ASSOCIATE_TAG'],
+        ];
+
+        $cases = [];
+
+        foreach ($branches as $tld => [$host, $param]) {
+            $label = $tld === '' ? '(empty)' : $tld;
+
+            $cases[$label.': no tag, redirect allowed'] = [$tld, $host, $param, '', '', ''];
+            $cases[$label.': tag, redirect allowed'] = [$tld, $host, $param, 'mytag', '', '?tag=mytag'];
+            $cases[$label.': no tag, redirect disabled'] = [$tld, $host, $param, '', '1', '?creatorsDisableRedirect=true'];
+            $cases[$label.': tag, redirect disabled'] = [$tld, $host, $param, 'mytag', '1', '?creatorsDisableRedirect=true&amp;tag=mytag'];
+        }
+
+        return $cases;
     }
 }
