@@ -359,4 +359,30 @@ class AmazonLinkManipulatorTest extends TestCase
 
         $this->assertNull($manipulator->process(new Uri('https://example.com/dp/B00004TZY8')));
     }
+
+    public function test_disable_locale_redirect_skips_lookalike_hosts()
+    {
+        // The host regex also matches non-Amazon domains like amazon.abc.org;
+        // the parameter is only meant for real marketplaces.
+        $manipulator = $this->createManipulator();
+        $manipulator->disableLocaleRedirect = true;
+
+        $uri = $manipulator->process(new Uri('https://www.amazon.abc.org/dp/B00004TZY8'));
+
+        $this->assertNotNull($uri);
+        $this->assertStringNotContainsString('creatorsDisableRedirect', (string) $uri);
+    }
+
+    public function test_disable_locale_redirect_is_added_on_every_supported_marketplace()
+    {
+        $manipulator = new AmazonLinkManipulator();
+        $manipulator->disableLocaleRedirect = true;
+
+        foreach (AmazonLinkManipulator::MARKETPLACES as $tld) {
+            $uri = $manipulator->process(new Uri('https://www.amazon.'.$tld.'/s?k=uno'));
+
+            $this->assertNotNull($uri);
+            $this->assertEquals('https://www.amazon.'.$tld.'/s?k=uno&creatorsDisableRedirect=true', (string) $uri, "Missing on amazon.$tld");
+        }
+    }
 }

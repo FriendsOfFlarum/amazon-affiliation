@@ -167,11 +167,10 @@ class AmazonProductCardTest extends TestCase
      * href logic (host, tag, redirect parameter, separators) is exercised.
      */
     #[DataProvider('cardHrefs')]
-    public function test_card_href(string $tld, string $associateTag, string $disableRedirect, string $expectedHref)
+    public function test_card_href(string $tld, string $host, string $param, string $associateTag, string $disableRedirect, string $expectedQuery)
     {
         $configurator = $this->configurator();
-        $suffix = ['com' => '', 'de' => '_DE', 'co.uk' => '_UK'][$tld];
-        $configurator->rendering->parameters['AMAZON_ASSOCIATE_TAG'.$suffix] = $associateTag;
+        $configurator->rendering->parameters[$param] = $associateTag;
         $configurator->rendering->parameters['AMAZON_DISABLE_REDIRECT'] = $disableRedirect;
 
         AmazonProductCard::register($configurator);
@@ -180,20 +179,49 @@ class AmazonProductCardTest extends TestCase
         // comments in the card template).
         $configurator->rendering->engine = 'PHP';
         $renderer = $configurator->rendering->getRenderer();
-        $html = $renderer->render('<r><AMAZON id="B00004TZY8" tld="'.$tld.'" url="https://www.amazon.'.$tld.'/dp/B00004TZY8">https://www.amazon.'.$tld.'/dp/B00004TZY8</AMAZON></r>');
+        $html = $renderer->render('<r><AMAZON id="B00004TZY8" tld="'.$tld.'">https://www.amazon.'.$host.'/dp/B00004TZY8</AMAZON></r>');
 
-        $this->assertStringContainsString('href="'.$expectedHref.'"', $html);
+        $this->assertStringContainsString('href="https://www.amazon.'.$host.'/dp/B00004TZY8'.$expectedQuery.'"', $html);
     }
 
+    /**
+     * Every branch of the template's tag <xsl:choose> — the current full
+     * suffixes plus the short values stored by 1.x — in all four combinations
+     * of tag and redirect setting, as each branch repeats the separator logic.
+     */
     public static function cardHrefs(): array
     {
-        return [
-            'no tag, redirect allowed'    => ['com', '', '', 'https://www.amazon.com/dp/B00004TZY8'],
-            'tag, redirect allowed'       => ['com', 'abcdef', '', 'https://www.amazon.com/dp/B00004TZY8?tag=abcdef'],
-            'no tag, redirect disabled'   => ['com', '', '1', 'https://www.amazon.com/dp/B00004TZY8?creatorsDisableRedirect=true'],
-            'tag, redirect disabled'      => ['com', 'abcdef', '1', 'https://www.amazon.com/dp/B00004TZY8?creatorsDisableRedirect=true&amp;tag=abcdef'],
-            'de tag, redirect disabled'   => ['de', 'detag', '1', 'https://www.amazon.de/dp/B00004TZY8?creatorsDisableRedirect=true&amp;tag=detag'],
-            'uk tag, redirect disabled'   => ['co.uk', 'uktag', '1', 'https://www.amazon.co.uk/dp/B00004TZY8?creatorsDisableRedirect=true&amp;tag=uktag'],
+        // tld attribute => [host suffix, rendering parameter]
+        $branches = [
+            'ca'     => ['ca', 'AMAZON_ASSOCIATE_TAG_CA'],
+            'cn'     => ['cn', 'AMAZON_ASSOCIATE_TAG_CN'],
+            'com.au' => ['com.au', 'AMAZON_ASSOCIATE_TAG_AU'],
+            'com.br' => ['com.br', 'AMAZON_ASSOCIATE_TAG_BR'],
+            'com.mx' => ['com.mx', 'AMAZON_ASSOCIATE_TAG_MX'],
+            'de'     => ['de', 'AMAZON_ASSOCIATE_TAG_DE'],
+            'es'     => ['es', 'AMAZON_ASSOCIATE_TAG_ES'],
+            'fr'     => ['fr', 'AMAZON_ASSOCIATE_TAG_FR'],
+            'in'     => ['in', 'AMAZON_ASSOCIATE_TAG_IN'],
+            'it'     => ['it', 'AMAZON_ASSOCIATE_TAG_IT'],
+            'co.jp'  => ['co.jp', 'AMAZON_ASSOCIATE_TAG_JP'],
+            'jp'     => ['co.jp', 'AMAZON_ASSOCIATE_TAG_JP'],
+            'co.uk'  => ['co.uk', 'AMAZON_ASSOCIATE_TAG_UK'],
+            'uk'     => ['co.uk', 'AMAZON_ASSOCIATE_TAG_UK'],
+            'com'    => ['com', 'AMAZON_ASSOCIATE_TAG'],
+            ''       => ['com', 'AMAZON_ASSOCIATE_TAG'],
         ];
+
+        $cases = [];
+
+        foreach ($branches as $tld => [$host, $param]) {
+            $label = $tld === '' ? '(empty)' : $tld;
+
+            $cases[$label.': no tag, redirect allowed'] = [$tld, $host, $param, '', '', ''];
+            $cases[$label.': tag, redirect allowed'] = [$tld, $host, $param, 'mytag', '', '?tag=mytag'];
+            $cases[$label.': no tag, redirect disabled'] = [$tld, $host, $param, '', '1', '?creatorsDisableRedirect=true'];
+            $cases[$label.': tag, redirect disabled'] = [$tld, $host, $param, 'mytag', '1', '?creatorsDisableRedirect=true&amp;tag=mytag'];
+        }
+
+        return $cases;
     }
 }

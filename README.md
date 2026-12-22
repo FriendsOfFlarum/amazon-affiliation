@@ -51,7 +51,9 @@ All settings live on the extension's page in the admin panel.
 | **Affiliate Tags** | One field per Amazon marketplace (`amazon.com`, `amazon.co.uk`, …). Enter the affiliate tag for each region you want covered. Leave blank to ignore that marketplace. |
 | **Keep existing tags** | When enabled, a link that already carries a `tag` keeps it; otherwise your configured tag replaces it. |
 | **Remove tags on uncovered links** | When enabled, links to marketplaces you haven't configured have any existing `tag` stripped. By default such links are left untouched. |
-| **Disable local-marketplace redirect** | When enabled, `creatorsDisableRedirect=true` is appended to every Amazon link and product card. This stops Amazon from redirecting visitors to their local marketplace (e.g. from `amazon.com` to `amazon.de` for visitors in Germany). It applies to all marketplaces, configured or not. |
+| **Disable local-marketplace redirect** | When enabled, `creatorsDisableRedirect=true` is appended to links and product cards for the supported marketplaces (the ones listed under Affiliate Tags). This stops Amazon from redirecting visitors to their local marketplace (e.g. from `amazon.com` to `amazon.de` for visitors in Germany). It applies whether or not a tag is configured for the marketplace. |
+
+> **Note:** `creatorsDisableRedirect` is not documented by Amazon; it is only known from third-party sources. It works at the time of writing, but Amazon could stop honouring it at any time. Links still work if it does — visitors are simply redirected again.
 
 ## Product cards
 

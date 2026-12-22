@@ -16,6 +16,14 @@ use Psr\Http\Message\UriInterface;
 
 class AmazonLinkManipulator
 {
+    /**
+     * The Amazon marketplaces this extension supports (the admin's affiliate tag
+     * list). The host regex in process() is looser and also matches lookalikes
+     * such as www.amazon.abc.org, so options that only make sense on a real
+     * marketplace check against this list.
+     */
+    public const MARKETPLACES = ['com', 'co.uk', 'de', 'fr', 'co.jp', 'ca', 'cn', 'it', 'es', 'in', 'com.br', 'com.mx', 'com.au'];
+
     /** @var array<string, string> */
     public $affiliateTags = [];
 
@@ -26,8 +34,9 @@ class AmazonLinkManipulator
     public $removeTagIfUnhandled = false;
 
     /**
-     * Append `creatorsDisableRedirect=true`, which stops Amazon from redirecting
-     * visitors to their local marketplace (e.g. amazon.com → amazon.de).
+     * Append `creatorsDisableRedirect=true` to links to a supported marketplace,
+     * which stops Amazon from redirecting visitors to their local marketplace
+     * (e.g. amazon.com → amazon.de).
      *
      * @var bool
      */
@@ -63,7 +72,7 @@ class AmazonLinkManipulator
             }
         }
 
-        if ($this->disableLocaleRedirect) {
+        if ($this->disableLocaleRedirect && in_array($topDomain, self::MARKETPLACES, true)) {
             Arr::set($query, 'creatorsDisableRedirect', 'true');
         }
 

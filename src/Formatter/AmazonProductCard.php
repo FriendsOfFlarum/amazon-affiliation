@@ -123,21 +123,19 @@ class AmazonProductCard
     /**
      * The card template: a styled anchor to the tagged product URL.
      *
-     * Builds `https://www.amazon.<host>/dp/<ASIN>?tag=<associate>`. A single
-     * <xsl:choose> maps `@tld` to both the host suffix and the region's associate
-     * tag. It accepts both the full suffixes captured by the current extract
-     * regex (`com`, `co.uk`, `com.au`, …) AND the short values stored by 1.x
-     * (`uk`, `jp`, and empty for .com), so previously stored AMAZON tags still
-     * render correctly. The associate tags come from the $AMAZON_ASSOCIATE_TAG*
-     * rendering parameters populated in extend.php; we only append `?tag=` when a
-     * tag is configured (s9e's parser has no <xsl:variable>, so the host choice,
-     * tag choice and emptiness guard are folded into the one choose).
+     * Builds `https://www.amazon.<host>/dp/<ASIN>`, then
+     * `?creatorsDisableRedirect=true` when $AMAZON_DISABLE_REDIRECT is non-empty,
+     * then `tag=<associate>` joined with `?` or `&`. A single <xsl:choose> maps
+     * `@tld` to both the host suffix and the region's associate tag. It accepts
+     * both the full suffixes captured by the current extract regex (`com`,
+     * `co.uk`, `com.au`, …) AND the short values stored by 1.x (`uk`, `jp`, and
+     * empty for .com), so previously stored AMAZON tags still render correctly.
+     * The associate tags come from the $AMAZON_ASSOCIATE_TAG* rendering
+     * parameters populated in extend.php; the tag is only appended when one is
+     * configured (s9e's parser has no <xsl:variable>, so the host choice, tag
+     * choice and emptiness guard are folded into the one choose).
      *
-     * When $AMAZON_DISABLE_REDIRECT is non-empty, `?creatorsDisableRedirect=true`
-     * is emitted right after the ASIN, and the tag is then joined with `&`
-     * instead of `?`. Again without <xsl:variable>, the separator is picked by
-     * `substring('?&amp;', 1 + ($AMAZON_DISABLE_REDIRECT != ''), 1)`: the boolean
-     * counts as 0 or 1, selecting `?` or `&`.
+     * The separator is `substring('?&amp;', 1 + <boolean>, 1)`: true counts as 1.
      */
     protected static function template(): string
     {
