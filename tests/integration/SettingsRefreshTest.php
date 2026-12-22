@@ -11,15 +11,14 @@
 
 namespace FoF\AmazonAffiliation\Tests\integration;
 
+use Flarum\Settings\Event\Serializing;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\Testing\integration\TestCase;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
- * Settings that feed the formatter must take effect whether they are saved
- * (POST /api/settings) or reset from the extension page (DELETE /api/settings):
- * both for server-rendered product cards (formatter cache) and for the
- * composer preview (formatter JS compiled into the forum bundle).
+ * The formatter is cached twice: compiled on the server for posts, and as JS in
+ * the forum bundle for the composer preview. Both must follow the settings.
  */
 class SettingsRefreshTest extends TestCase
 {
@@ -71,14 +70,64 @@ class SettingsRefreshTest extends TestCase
         $this->app();
         $this->clearDirtyFlag();
 
-        $response = $this->send(
-            $this->request('POST', '/api/settings', [
-                'authenticatedAs' => 1,
-                'json'            => ['fof-amazon-affiliation.disable-locale-redirect' => '1'],
-            ])
-        );
+        $this->saveSettings(['fof-amazon-affiliation.disable-locale-redirect' => '1']);
 
-        $this->assertEquals(204, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertEquals(1, $this->settings()->get('assets_dirty.forum'));
+    }
+
+    #[Test]
+    public function saving_settings_updates_an_already_compiled_card()
+    {
+        $this->setting('fof-amazon-affiliation.affiliate-tag.com', 'abcdef');
+
+        $formatter = $this->app()->getContainer()->make('flarum.formatter');
+
+        $this->assertStringContainsString('href="https://www.amazon.com/dp/B00004TZY8?tag=abcdef"', $formatter->render(self::CARD_XML));
+
+        $this->saveSettings(['fof-amazon-affiliation.disable-locale-redirect' => '1']);
+
+        $this->assertStringContainsString(
+            'href="https://www.amazon.com/dp/B00004TZY8?creatorsDisableRedirect=true&amp;tag=abcdef"',
+            $formatter->render(self::CARD_XML)
+        );
+    }
+
+    #[Test]
+    public function a_post_rendered_while_settings_are_being_saved_does_not_keep_the_old_value()
+    {
+        $this->setting('fof-amazon-affiliation.affiliate-tag.com', 'abcdef');
+
+        $container = $this->app()->getContainer();
+        $formatter = $container->make('flarum.formatter');
+
+        // Serializing is dispatched after Saving but before the value is written.
+        $container->make('events')->listen(Serializing::class, fn () => $formatter->render(self::CARD_XML));
+
+        $this->saveSettings(['fof-amazon-affiliation.affiliate-tag.com' => 'newtag']);
+
+        $this->assertStringContainsString('?tag=newtag"', $formatter->render(self::CARD_XML));
+    }
+
+    #[Test]
+    public function saving_an_affiliate_tag_rebuilds_the_forum_js()
+    {
+        $this->app();
+        $this->clearDirtyFlag();
+
+        $this->saveSettings(['fof-amazon-affiliation.affiliate-tag.com' => 'abcdef']);
+
+        $this->assertEquals(1, $this->settings()->get('assets_dirty.forum'));
+    }
+
+    #[Test]
+    public function resetting_an_affiliate_tag_rebuilds_the_forum_js()
+    {
+        $this->setting('fof-amazon-affiliation.affiliate-tag.com', 'abcdef');
+        $this->app();
+        $this->clearDirtyFlag();
+
+        $this->resetSettings(['fof-amazon-affiliation.affiliate-tag.com']);
+
         $this->assertEquals(1, $this->settings()->get('assets_dirty.forum'));
     }
 
@@ -92,6 +141,21 @@ class SettingsRefreshTest extends TestCase
         $this->resetSettings(['fof-amazon-affiliation.keep-existing-tag']);
 
         $this->assertEmpty($this->settings()->get('assets_dirty.forum'));
+    }
+
+    /**
+     * @param array<string, string> $settings
+     */
+    private function saveSettings(array $settings): void
+    {
+        $response = $this->send(
+            $this->request('POST', '/api/settings', [
+                'authenticatedAs' => 1,
+                'json'            => $settings,
+            ])
+        );
+
+        $this->assertEquals(204, $response->getStatusCode(), (string) $response->getBody());
     }
 
     /**

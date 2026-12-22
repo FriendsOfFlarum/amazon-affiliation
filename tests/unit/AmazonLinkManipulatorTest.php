@@ -330,8 +330,6 @@ class AmazonLinkManipulatorTest extends TestCase
 
     public function test_disable_locale_redirect_is_added_to_unhandled_marketplaces()
     {
-        // No tag configured for .de: the link is otherwise left alone, but the
-        // redirect parameter applies to every Amazon link.
         $manipulator = $this->createManipulator();
         $manipulator->disableLocaleRedirect = true;
 

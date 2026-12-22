@@ -14,27 +14,17 @@ namespace FoF\AmazonAffiliation\Listener;
 use Flarum\Formatter\Formatter;
 use Flarum\Frontend\AssetManager;
 use Flarum\Settings\Event\Reset;
-use Flarum\Settings\Event\Saving;
+use Flarum\Settings\Event\Saved;
 
 /**
- * Keeps the compiled formatter, and the formatter JS bundled into the forum
- * frontend, in step with the settings that feed them.
- *
- * Settings are changed through two events: Saving (the settings form) and
- * Reset ("Reset settings" on the extension page, DELETE /api/settings). Both
- * have to be handled, or a reset leaves product cards and the composer preview
- * on the old values.
+ * Core's Extend\Settings::resetJsCacheFor() would cover the forum JS (the
+ * composer preview) on a save, but it ignores Reset.
  */
 class RefreshFormatter
 {
     public const TAG_PREFIX = 'fof-amazon-affiliation.affiliate-tag.';
 
-    /**
-     * Settings that change what the formatter's JS contains. They are also
-     * registered with Extend\Settings::resetJsCacheFor(), which covers saving;
-     * core does not rebuild the JS on a reset, so whenReset() does it.
-     */
-    public const JS_SETTINGS = [
+    public const SETTINGS = [
         'fof-amazon-affiliation.rich-card',
         'fof-amazon-affiliation.disable-locale-redirect',
     ];
@@ -45,40 +35,29 @@ class RefreshFormatter
     ) {
     }
 
-    public function whenSaving(Saving $event): void
+    // Not Saving: a post rendered before the values are written would cache the old ones again.
+    public function whenSaved(Saved $event): void
     {
-        if ($this->affectsFormatter(array_keys($event->settings))) {
-            $this->formatter->flush();
-        }
+        $this->refreshFor(array_keys($event->settings));
     }
 
     public function whenReset(Reset $event): void
     {
-        if ($this->affectsFormatter($event->keys)) {
-            $this->formatter->flush();
-        }
-
-        if (array_intersect($event->keys, self::JS_SETTINGS) !== []) {
-            $this->assets->markDirty();
-        }
+        $this->refreshFor($event->keys);
     }
 
     /**
-     * The affiliate tags and `disable-locale-redirect` feed the formatter's
-     * rendering parameters, and `rich-card` controls whether the card site is
-     * registered at all: all of them change the compiled formatter.
-     *
-     * @param array<int|string, mixed> $keys
+     * @param array<int|string> $keys
      */
-    protected function affectsFormatter(array $keys): bool
+    protected function refreshFor(array $keys): void
     {
         foreach ($keys as $key) {
-            if (in_array($key, self::JS_SETTINGS, true)
-                || (is_string($key) && str_starts_with($key, self::TAG_PREFIX))) {
-                return true;
+            if (in_array($key, self::SETTINGS, true) || str_starts_with((string) $key, self::TAG_PREFIX)) {
+                $this->formatter->flush();
+                $this->assets->markDirty();
+
+                return;
             }
         }
-
-        return false;
     }
 }
